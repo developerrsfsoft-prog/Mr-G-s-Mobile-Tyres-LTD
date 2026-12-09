@@ -1,0 +1,22 @@
+{
+  "name": "mr-gs-mobile-tyres-ltd",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack website, booking platform, and admin CMS for Mr G's Mobile Tyres LTD",
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "dev": "concurrently -k -n SERVER,CLIENT -c blue,red \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "db:init": "npm --prefix server run db:init",
+    "db:seed": "npm --prefix server run db:seed",
+    "db:backup": "npm --prefix server run db:backup",
+    "admin:create": "npm --prefix server run admin:create",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server run start",
+    "typecheck": "npm --prefix client run typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

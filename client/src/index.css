@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: 'Barlow Condensed', 'Outfit', system-ui, sans-serif;
+    letter-spacing: 0.015em;
+  }
+}
+
+@layer components {
+  .container-site {
+    @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .section-eyebrow {
+    @apply inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.22em] text-amber-600;
+  }
+
+  .section-eyebrow::before {
+    content: '';
+    @apply inline-block h-0.5 w-6 rounded-full bg-brand-red;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-red px-5 py-3 text-sm font-extrabold text-brand-charcoal shadow-red transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-red-light focus:outline-none focus:ring-2 focus:ring-brand-red focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-brand-charcoal transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-charcoal hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2;
+  }
+
+  .btn-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-charcoal px-5 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-slate focus:outline-none focus:ring-2 focus:ring-brand-charcoal focus:ring-offset-2;
+  }
+
+  .btn-outline-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-red hover:bg-white/20;
+  }
+
+  .glass-dark {
+    @apply border border-white/15 bg-brand-charcoal/85 backdrop-blur-xl;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-brand-charcoal placeholder-slate-400 transition focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/25;
+  }
+
+  .label-field {
+    @apply mb-1.5 block text-sm font-semibold text-slate-700;
+  }
+
+  .card-surface {
+    @apply rounded-2xl border border-slate-200/90 bg-white shadow-card;
+  }
+}

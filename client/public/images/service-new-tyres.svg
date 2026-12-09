@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="studioBg" x1="0" y1="0" x2="960" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D1016"/>
+      <stop offset="100%" stop-color="#1B212D"/>
+    </linearGradient>
+    <linearGradient id="rimMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#studioBg)"/>
+  <ellipse cx="480" cy="495" rx="340" ry="38" fill="#000000" fill-opacity="0.55"/>
+  <!-- Back row stacked tyres -->
+  <g transform="translate(275 305)">
+    <circle r="158" fill="#0A0C10" stroke="#2D3748" stroke-width="26"/>
+    <circle r="102" fill="#141820" stroke="url(#rimMetal)" stroke-width="8"/>
+    <circle r="24" fill="#D91E2A"/>
+  </g>
+  <g transform="translate(685 305)">
+    <circle r="158" fill="#0A0C10" stroke="#2D3748" stroke-width="26"/>
+    <circle r="102" fill="#141820" stroke="url(#rimMetal)" stroke-width="8"/>
+    <circle r="24" fill="#D91E2A"/>
+  </g>
+  <!-- Hero Front Tyre -->
+  <g transform="translate(480 295)">
+    <circle r="196" fill="#090B0F" stroke="#1E2430" stroke-width="34"/>
+    <circle r="196" stroke="#D91E2A" stroke-width="5" stroke-dasharray="16 12" stroke-opacity="0.8"/>
+    <circle r="142" fill="#11151D" stroke="url(#rimMetal)" stroke-width="10"/>
+    <g stroke="url(#rimMetal)" stroke-width="12" stroke-linecap="round">
+      <line x1="0" y1="-128" x2="0" y2="-38"/>
+      <line x1="0" y1="128" x2="0" y2="38"/>
+      <line x1="-128" y1="0" x2="-38" y2="0"/>
+      <line x1="128" y1="0" x2="38" y2="0"/>
+      <line x1="-90" y1="-90" x2="-28" y2="-28"/>
+      <line x1="90" y1="90" x2="28" y2="28"/>
+      <line x1="90" y1="-90" x2="28" y2="-28"/>
+      <line x1="-90" y1="90" x2="-28" y2="28"/>
+    </g>
+    <circle r="38" fill="#0E1015" stroke="#E2E8F0" stroke-width="4"/>
+    <circle r="14" fill="#D91E2A"/>
+  </g>
+  <!-- Tread depth spec badge -->
+  <rect x="330" y="518" width="300" height="44" rx="22" fill="#0E1015" stroke="#D91E2A" stroke-width="2"/>
+  <text x="480" y="545" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="2.5">CAR • SUV • 4X4 • VAN TYRES</text>
+</svg>

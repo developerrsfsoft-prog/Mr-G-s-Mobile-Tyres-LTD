@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="nightSky" x1="0" y1="0" x2="960" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#07090E"/>
+      <stop offset="60%" stop-color="#111622"/>
+      <stop offset="100%" stop-color="#220E13"/>
+    </linearGradient>
+    <radialGradient id="beaconGlow" cx="50%" cy="42%" r="42%">
+      <stop offset="0%" stop-color="#D91E2A" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#07090E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#nightSky)"/>
+  <rect width="960" height="600" fill="url(#beaconGlow)"/>
+  <!-- Perspective wet A-Road -->
+  <polygon points="0,410 960,410 960,600 0,600" fill="#0B0E14"/>
+  <polygon points="410,410 550,410 780,600 180,600" fill="#151B26"/>
+  <line x1="480" y1="420" x2="480" y2="590" stroke="#F8FAFC" stroke-opacity="0.35" stroke-width="6" stroke-dasharray="28 24"/>
+  <!-- Hazard triangle -->
+  <g transform="translate(175 455)">
+    <polygon points="0,-52 54,42 -54,42" fill="#0E1015" stroke="#D91E2A" stroke-width="10" stroke-linejoin="round"/>
+    <rect x="-4" y="-20" width="8" height="32" rx="4" fill="#F59E0B"/>
+    <circle cx="0" cy="24" r="5" fill="#F59E0B"/>
+  </g>
+  <!-- 24/7 Emergency Badge Centerpiece -->
+  <g transform="translate(480 235)">
+    <circle r="138" fill="#0D1016" stroke="#334155" stroke-width="10"/>
+    <circle r="118" fill="none" stroke="#D91E2A" stroke-width="6" stroke-dasharray="18 10"/>
+    <circle r="96" fill="#131823" stroke="#94A3B8" stroke-width="2"/>
+    <text x="0" y="16" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, sans-serif" font-size="68" font-weight="900">24/7</text>
+    <text x="0" y="48" text-anchor="middle" fill="#D91E2A" font-family="Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="4">EMERGENCY</text>
+  </g>
+  <!-- Roadside signal pulses -->
+  <g stroke="#F59E0B" stroke-opacity="0.4" stroke-width="3" fill="none">
+    <path d="M665 180 C705 210 705 260 665 290"/>
+    <path d="M695 155 C748 200 748 270 695 315"/>
+    <path d="M295 180 C255 210 255 260 295 290"/>
+    <path d="M265 155 C212 200 212 270 265 315"/>
+  </g>
+</svg>

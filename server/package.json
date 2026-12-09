@@ -1,0 +1,30 @@
+{
+  "name": "mr-gs-mobile-tyres-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Express REST API and SQLite backend for Mr G's Mobile Tyres LTD",
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js",
+    "db:init": "node database/init.js",
+    "db:seed": "node database/seed.js",
+    "db:backup": "node database/backup.js",
+    "admin:create": "node utils/createAdmin.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "better-sqlite3": "^13.2.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "nodemailer": "^6.10.0",
+    "sharp": "^0.33.5",
+    "zod": "^3.24.2"
+  }
+}

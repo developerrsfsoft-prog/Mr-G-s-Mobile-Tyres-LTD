@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="prBg" x1="0" y1="0" x2="960" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1118"/>
+      <stop offset="100%" stop-color="#1E2433"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#prBg)"/>
+  <!-- Close-up tyre tread profile -->
+  <rect x="260" y="55" width="440" height="490" rx="48" fill="#0A0C10" stroke="#334155" stroke-width="8"/>
+  <!-- Outer shoulder zones (non-repairable red tint) -->
+  <rect x="278" y="75" width="76" height="450" rx="18" fill="#D91E2A" fill-opacity="0.14"/>
+  <rect x="606" y="75" width="76" height="450" rx="18" fill="#D91E2A" fill-opacity="0.14"/>
+  <!-- Safe BS AU 159 central repair zone -->
+  <rect x="366" y="75" width="228" height="450" rx="14" fill="#10B981" fill-opacity="0.12" stroke="#10B981" stroke-width="2" stroke-dasharray="10 8"/>
+  <!-- Tread grooves -->
+  <g stroke="#293242" stroke-width="14" stroke-linecap="round">
+    <line x1="362" y1="90" x2="362" y2="510"/>
+    <line x1="480" y1="90" x2="480" y2="510"/>
+    <line x1="598" y1="90" x2="598" y2="510"/>
+  </g>
+  <!-- Precision inspection shield -->
+  <g transform="translate(480 300)">
+    <circle r="86" fill="#0E1015" stroke="#10B981" stroke-width="6"/>
+    <path d="M-28 4 L-8 24 L32 -20" stroke="#10B981" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <rect x="315" y="458" width="330" height="44" rx="22" fill="#0E1015" stroke="#475569" stroke-width="2"/>
+  <text x="480" y="485" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="2">BS AU 159 SAFETY INSPECTION</text>
+</svg>

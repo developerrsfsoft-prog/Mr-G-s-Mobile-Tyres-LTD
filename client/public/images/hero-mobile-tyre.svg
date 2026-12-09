@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B0D12"/>
+      <stop offset="55%" stop-color="#141821"/>
+      <stop offset="100%" stop-color="#1E1317"/>
+    </linearGradient>
+    <radialGradient id="redGlow" cx="72%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#D91E2A" stop-opacity="0.34"/>
+      <stop offset="60%" stop-color="#D91E2A" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="45%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="vanBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="65%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1A1F2B"/>
+      <stop offset="100%" stop-color="#090B0F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="720" fill="url(#bg)"/>
+  <rect width="1200" height="720" fill="url(#redGlow)"/>
+  <!-- Subtle technical grid -->
+  <g stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1">
+    <path d="M0 120H1200M0 240H1200M0 360H1200M0 480H1200"/>
+    <path d="M200 0V720M400 0V720M600 0V720M800 0V720M1000 0V720"/>
+  </g>
+  <!-- Giant sculptural tyre silhouette in right backdrop -->
+  <g transform="translate(870 320)">
+    <circle r="245" fill="#0D1016" stroke="#283040" stroke-width="26"/>
+    <circle r="245" stroke="#D91E2A" stroke-opacity="0.55" stroke-width="4" stroke-dasharray="22 14"/>
+    <circle r="198" fill="#131720" stroke="#475569" stroke-width="3"/>
+    <circle r="158" fill="#0E1117" stroke="url(#metal)" stroke-width="10"/>
+    <!-- 10-spoke precision alloy wheel -->
+    <g stroke="url(#metal)" stroke-width="11" stroke-linecap="round">
+      <line x1="0" y1="-145" x2="0" y2="-45"/>
+      <line x1="0" y1="145" x2="0" y2="45"/>
+      <line x1="-145" y1="0" x2="-45" y2="0"/>
+      <line x1="145" y1="0" x2="45" y2="0"/>
+      <line x1="-102" y1="-102" x2="-32" y2="-32"/>
+      <line x1="102" y1="102" x2="32" y2="32"/>
+      <line x1="102" y1="-102" x2="32" y2="-32"/>
+      <line x1="-102" y1="102" x2="-32" y2="32"/>
+    </g>
+    <!-- Red brake caliper accent -->
+    <path d="M-120 -50 C-132 -15 -132 15 -120 50 L-92 42 C-100 14 -100 -14 -92 -42 Z" fill="#D91E2A"/>
+    <circle r="44" fill="#181D27" stroke="#E2E8F0" stroke-width="4"/>
+    <circle r="14" fill="#D91E2A"/>
+    <!-- Lug nuts -->
+    <g fill="#E2E8F0">
+      <circle cx="0" cy="-26" r="5"/>
+      <circle cx="25" cy="-8" r="5"/>
+      <circle cx="15" cy="21" r="5"/>
+      <circle cx="-15" cy="21" r="5"/>
+      <circle cx="-25" cy="-8" r="5"/>
+    </g>
+  </g>
+  <!-- Road deck -->
+  <rect y="535" width="1200" height="185" fill="url(#road)"/>
+  <line x1="0" y1="535" x2="1200" y2="535" stroke="#D91E2A" stroke-width="3" stroke-opacity="0.7"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6" stroke-dasharray="44 36">
+    <line x1="40" y1="628" x2="1160" y2="628"/>
+  </g>
+  <!-- Mobile Tyre Service Van (modern British LWB van profile) -->
+  <g transform="translate(100 285)">
+    <!-- Ground shadow -->
+    <ellipse cx="325" cy="252" rx="305" ry="18" fill="#000000" fill-opacity="0.65"/>
+    <!-- Amber rooftop safety beacon -->
+    <rect x="290" y="6" width="54" height="14" rx="5" fill="#F59E0B"/>
+    <ellipse cx="317" cy="12" rx="70" ry="20" fill="#F59E0B" fill-opacity="0.18"/>
+    <!-- Van Chassis -->
+    <path d="M35 215 L35 55 C35 32 52 20 80 20 L405 20 C442 20 468 35 495 72 L565 102 C594 114 612 135 612 168 L612 215 C612 225 604 232 592 232 L52 232 C42 232 35 225 35 215 Z" fill="url(#vanBody)"/>
+    <!-- Red & charcoal racing swoosh livery -->
+    <path d="M35 162 L440 162 L480 124 L598 124 L610 148 L488 148 L448 186 L35 186 Z" fill="#D91E2A"/>
+    <path d="M35 186 L448 186 L472 162 L612 162 L612 198 L35 198 Z" fill="#141821"/>
+    <!-- Cab Window -->
+    <path d="M412 38 L466 38 L528 96 L412 96 Z" fill="#1E293B" stroke="#94A3B8" stroke-width="2"/>
+    <!-- Headlight glow -->
+    <path d="M594 152 L612 152 L612 178 L586 174 Z" fill="#FEF08A"/>
+    <polygon points="612,155 770,120 770,210 612,178" fill="#FEF08A" fill-opacity="0.1"/>
+    <!-- Rear LED tail light -->
+    <rect x="35" y="128" width="12" height="34" rx="3" fill="#EF4444"/>
+    <!-- Side panel emblem badge -->
+    <rect x="78" y="54" width="286" height="82" rx="10" fill="#0E1015" fill-opacity="0.92" stroke="#D91E2A" stroke-width="2"/>
+    <text x="221" y="90" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, sans-serif" font-size="26" font-style="italic" font-weight="900">MR. G'S</text>
+    <text x="221" y="116" text-anchor="middle" fill="#D91E2A" font-family="Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="3">24/7 MOBILE TYRES</text>
+    <!-- Rear Wheel -->
+    <g transform="translate(152 225)">
+      <circle r="48" fill="#0B0D12" stroke="#334155" stroke-width="5"/>
+      <circle r="27" fill="#1E293B" stroke="#CBD5E1" stroke-width="4"/>
+      <circle r="9" fill="#D91E2A"/>
+    </g>
+    <!-- Front Wheel -->
+    <g transform="translate(505 225)">
+      <circle r="48" fill="#0B0D12" stroke="#334155" stroke-width="5"/>
+      <circle r="27" fill="#1E293B" stroke="#CBD5E1" stroke-width="4"/>
+      <circle r="9" fill="#D91E2A"/>
+    </g>
+  </g>
+  <!-- 24/7 Dial Badge Top Right -->
+  <g transform="translate(1035 105)">
+    <circle r="58" fill="#0E1015" stroke="url(#metal)" stroke-width="5"/>
+    <circle r="48" fill="none" stroke="#D91E2A" stroke-width="3" stroke-dasharray="10 6"/>
+    <text x="0" y="9" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, sans-serif" font-size="28" font-weight="900">24/7</text>
+    <text x="0" y="27" text-anchor="middle" fill="#D91E2A" font-family="Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">CALLOUT</text>
+  </g>
+</svg>

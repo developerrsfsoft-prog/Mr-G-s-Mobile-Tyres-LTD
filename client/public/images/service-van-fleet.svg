@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="fleetBg" x1="0" y1="0" x2="960" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1117"/>
+      <stop offset="100%" stop-color="#1E2534"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="600" fill="url(#fleetBg)"/>
+  <circle cx="810" cy="120" r="210" fill="#D91E2A" fill-opacity="0.16"/>
+  <rect y="435" width="960" height="165" fill="#090C11"/>
+  <!-- Industrial yard silhouette -->
+  <rect x="55" y="155" width="320" height="280" fill="#141923" stroke="#283142" stroke-width="2"/>
+  <rect x="95" y="265" width="120" height="170" fill="#0C0F16" stroke="#334155" stroke-width="2"/>
+  <rect x="240" y="265" width="100" height="170" fill="#0C0F16" stroke="#334155" stroke-width="2"/>
+  <!-- Commercial LWB Fleet Van -->
+  <g transform="translate(210 215)">
+    <path d="M25 200 L25 36 C25 18 40 8 60 8 L455 8 C495 8 525 28 552 70 L618 98 C646 110 660 132 660 164 L660 205 C660 214 652 220 640 220 L40 220 C32 220 25 214 25 200 Z" fill="#F8FAFC"/>
+    <path d="M465 28 L528 28 L586 86 L465 86 Z" fill="#1E293B"/>
+    <rect x="25" y="156" width="635" height="22" fill="#D91E2A"/>
+    <rect x="25" y="178" width="635" height="18" fill="#141821"/>
+    <text x="245" y="88" text-anchor="middle" fill="#0E1015" font-family="Arial Black, sans-serif" font-size="28">COMMERCIAL FLEET</text>
+    <text x="245" y="120" text-anchor="middle" fill="#D91E2A" font-family="Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="3">AFTER-HOURS C-RATED TYRES</text>
+    <circle cx="150" cy="220" r="46" fill="#0B0D12" stroke="#475569" stroke-width="6"/>
+    <circle cx="150" cy="220" r="24" fill="#CBD5E1"/>
+    <circle cx="150" cy="220" r="9" fill="#D91E2A"/>
+    <circle cx="555" cy="220" r="46" fill="#0B0D12" stroke="#475569" stroke-width="6"/>
+    <circle cx="555" cy="220" r="24" fill="#CBD5E1"/>
+    <circle cx="555" cy="220" r="9" fill="#D91E2A"/>
+  </g>
+</svg>
