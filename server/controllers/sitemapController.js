@@ -1,4 +1,4 @@
-import { getDb } from '../database/connection.js';
+import { queryAll, queryOne } from '../database/connection.js';
 import { env } from '../config/env.js';
 
 function escapeXml(str) {
@@ -10,10 +10,9 @@ function escapeXml(str) {
     .replace(/'/g, '&apos;');
 }
 
-export function serveSitemap(_req, res, next) {
+export async function serveSitemap(_req, res, next) {
   try {
-    const db = getDb();
-    const seo = db.prepare('SELECT canonical_base_url FROM seo_settings WHERE id = 1').get();
+    const seo = await queryOne('SELECT canonical_base_url FROM seo_settings WHERE id = 1');
     const baseUrl = (seo?.canonical_base_url || env.siteUrl).replace(/\/+$/, '');
 
     const pageRouteMap = {
@@ -30,15 +29,11 @@ export function serveSitemap(_req, res, next) {
       'terms-and-conditions': '/terms-and-conditions',
     };
 
-    const pages = db
-      .prepare('SELECT slug, updated_at FROM pages WHERE is_published = 1')
-      .all();
-    const services = db
-      .prepare('SELECT slug, updated_at FROM services WHERE is_published = 1 ORDER BY sort_order ASC')
-      .all();
-    const locations = db
-      .prepare('SELECT slug, updated_at FROM locations WHERE is_published = 1 ORDER BY sort_order ASC')
-      .all();
+    const [pages, services, locations] = await Promise.all([
+      queryAll('SELECT slug, updated_at FROM pages WHERE is_published = 1'),
+      queryAll('SELECT slug, updated_at FROM services WHERE is_published = 1 ORDER BY sort_order ASC'),
+      queryAll('SELECT slug, updated_at FROM locations WHERE is_published = 1 ORDER BY sort_order ASC'),
+    ]);
 
     const urls = [];
 
@@ -47,7 +42,7 @@ export function serveSitemap(_req, res, next) {
       if (!route) continue;
       urls.push({
         loc: `${baseUrl}${route === '/' ? '' : route}`,
-        lastmod: p.updated_at ? p.updated_at.slice(0, 10) : undefined,
+        lastmod: p.updated_at ? String(p.updated_at).slice(0, 10) : undefined,
         priority: route === '/' ? '1.0' : '0.8',
         changefreq: route === '/' ? 'weekly' : 'monthly',
       });
@@ -56,7 +51,7 @@ export function serveSitemap(_req, res, next) {
     for (const s of services) {
       urls.push({
         loc: `${baseUrl}/services/${s.slug}`,
-        lastmod: s.updated_at ? s.updated_at.slice(0, 10) : undefined,
+        lastmod: s.updated_at ? String(s.updated_at).slice(0, 10) : undefined,
         priority: '0.85',
         changefreq: 'monthly',
       });
@@ -65,7 +60,7 @@ export function serveSitemap(_req, res, next) {
     for (const l of locations) {
       urls.push({
         loc: `${baseUrl}/areas/${l.slug}`,
-        lastmod: l.updated_at ? l.updated_at.slice(0, 10) : undefined,
+        lastmod: l.updated_at ? String(l.updated_at).slice(0, 10) : undefined,
         priority: '0.85',
         changefreq: 'monthly',
       });
@@ -89,10 +84,9 @@ export function serveSitemap(_req, res, next) {
   }
 }
 
-export function serveRobots(_req, res, next) {
+export async function serveRobots(_req, res, next) {
   try {
-    const db = getDb();
-    const seo = db.prepare('SELECT robots_txt, canonical_base_url FROM seo_settings WHERE id = 1').get();
+    const seo = await queryOne('SELECT robots_txt, canonical_base_url FROM seo_settings WHERE id = 1');
     const baseUrl = (seo?.canonical_base_url || env.siteUrl).replace(/\/+$/, '');
     const content =
       seo?.robots_txt ||

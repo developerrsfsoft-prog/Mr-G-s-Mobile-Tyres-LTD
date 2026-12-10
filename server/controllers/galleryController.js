@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb } from '../database/connection.js';
+import { queryAll, queryOne, execRun } from '../database/connection.js';
 import { sanitizeString, sanitizeUrl } from '../utils/sanitize.js';
 import { deleteUploadedFileIfLocal } from '../middleware/upload.js';
 import { logActivity } from '../utils/activityLogger.js';
@@ -9,7 +9,7 @@ const gallerySchema = z.object({
   caption: z.string().trim().max(500).optional().default(''),
   alt_text: z.string().trim().min(2).max(240),
   category: z.string().trim().max(80).optional().default('Mobile Fitting'),
-  image_url: z.string().trim().min(1).max(400),
+  image_url: z.string().trim().min(1).max(500000),
   is_published: z.union([z.boolean(), z.number()]).optional().default(true),
   sort_order: z.coerce.number().int().min(0).max(999).optional().default(0),
 });
@@ -21,15 +21,12 @@ function formatGalleryImage(row) {
   };
 }
 
-export function listGalleryImages(req, res, next) {
+export async function listGalleryImages(req, res, next) {
   try {
-    const db = getDb();
     const includeAll = req.query.all === 'true' && Boolean(req.admin);
     const rows = includeAll
-      ? db.prepare('SELECT * FROM gallery_images ORDER BY sort_order ASC, id DESC').all()
-      : db
-          .prepare('SELECT * FROM gallery_images WHERE is_published = 1 ORDER BY sort_order ASC, id DESC')
-          .all();
+      ? await queryAll('SELECT * FROM gallery_images ORDER BY sort_order ASC, id DESC')
+      : await queryAll('SELECT * FROM gallery_images WHERE is_published = 1 ORDER BY sort_order ASC, id DESC');
 
     return res.json({ images: rows.map(formatGalleryImage) });
   } catch (err) {
@@ -37,16 +34,13 @@ export function listGalleryImages(req, res, next) {
   }
 }
 
-export function createGalleryImage(req, res, next) {
+export async function createGalleryImage(req, res, next) {
   try {
     const data = gallerySchema.parse(req.body);
-    const db = getDb();
-    const result = db
-      .prepare(
-        `INSERT INTO gallery_images (title, caption, alt_text, category, image_url, is_published, sort_order, uploaded_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const result = await execRun(
+      `INSERT INTO gallery_images (title, caption, alt_text, category, image_url, is_published, sort_order, uploaded_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         sanitizeString(data.title, 140),
         sanitizeString(data.caption, 500),
         sanitizeString(data.alt_text, 240),
@@ -54,11 +48,12 @@ export function createGalleryImage(req, res, next) {
         sanitizeUrl(data.image_url),
         data.is_published ? 1 : 0,
         data.sort_order,
-        req.admin.id
-      );
+        req.admin.id,
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM gallery_images WHERE id = ?').get(result.lastInsertRowid);
-    logActivity({
+    const created = await queryOne('SELECT * FROM gallery_images WHERE id = ?', [result.lastInsertRowid]);
+    await logActivity({
       adminId: req.admin.id,
       action: 'GALLERY_IMAGE_CREATED',
       entityType: 'gallery_image',
@@ -72,11 +67,10 @@ export function createGalleryImage(req, res, next) {
   }
 }
 
-export function updateGalleryImage(req, res, next) {
+export async function updateGalleryImage(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT * FROM gallery_images WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM gallery_images WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Gallery image not found' });
     }
@@ -88,24 +82,25 @@ export function updateGalleryImage(req, res, next) {
       deleteUploadedFileIfLocal(existing.image_url);
     }
 
-    db.prepare(
+    await execRun(
       `UPDATE gallery_images SET
         title = ?, caption = ?, alt_text = ?, category = ?, image_url = ?,
         is_published = ?, sort_order = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      data.title !== undefined ? sanitizeString(data.title, 140) : existing.title,
-      data.caption !== undefined ? sanitizeString(data.caption, 500) : existing.caption,
-      data.alt_text !== undefined ? sanitizeString(data.alt_text, 240) : existing.alt_text,
-      data.category !== undefined ? sanitizeString(data.category, 80) : existing.category,
-      nextUrl,
-      data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
-      data.sort_order !== undefined ? data.sort_order : existing.sort_order,
-      id
+       WHERE id = ?`,
+      [
+        data.title !== undefined ? sanitizeString(data.title, 140) : existing.title,
+        data.caption !== undefined ? sanitizeString(data.caption, 500) : existing.caption,
+        data.alt_text !== undefined ? sanitizeString(data.alt_text, 240) : existing.alt_text,
+        data.category !== undefined ? sanitizeString(data.category, 80) : existing.category,
+        nextUrl,
+        data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
+        data.sort_order !== undefined ? data.sort_order : existing.sort_order,
+        id,
+      ]
     );
 
-    const updated = db.prepare('SELECT * FROM gallery_images WHERE id = ?').get(id);
-    logActivity({
+    const updated = await queryOne('SELECT * FROM gallery_images WHERE id = ?', [id]);
+    await logActivity({
       adminId: req.admin.id,
       action: 'GALLERY_IMAGE_UPDATED',
       entityType: 'gallery_image',
@@ -119,19 +114,18 @@ export function updateGalleryImage(req, res, next) {
   }
 }
 
-export function deleteGalleryImage(req, res, next) {
+export async function deleteGalleryImage(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT * FROM gallery_images WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM gallery_images WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Gallery image not found' });
     }
 
-    db.prepare('DELETE FROM gallery_images WHERE id = ?').run(id);
+    await execRun('DELETE FROM gallery_images WHERE id = ?', [id]);
     deleteUploadedFileIfLocal(existing.image_url);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'GALLERY_IMAGE_DELETED',
       entityType: 'gallery_image',

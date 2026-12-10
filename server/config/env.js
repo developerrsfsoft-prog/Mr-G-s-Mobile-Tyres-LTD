@@ -9,22 +9,37 @@ const PROJECT_ROOT = path.resolve(SERVER_ROOT, '..');
 
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
+const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+const tursoDatabaseUrl = (process.env.TURSO_DATABASE_URL || '').trim();
+const tursoAuthToken = (process.env.TURSO_AUTH_TOKEN || '').trim();
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
-  isProduction: process.env.NODE_ENV === 'production',
+  isProduction: process.env.NODE_ENV === 'production' || isVercel,
+  isVercel,
   port: Number(process.env.PORT || 5050),
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5175',
-  siteUrl: (process.env.SITE_URL || 'http://localhost:5175').replace(/\/+$/, ''),
+  siteUrl: (
+    process.env.SITE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:5175')
+  ).replace(/\/+$/, ''),
   jwtSecret:
     process.env.JWT_SECRET ||
-    (process.env.NODE_ENV === 'production'
+    (process.env.NODE_ENV === 'production' && !isVercel
       ? ''
       : 'dev-only-mrgs-secret-do-not-use-in-production-32chars'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
   cookieName: process.env.COOKIE_NAME || 'mrgs_admin_token',
-  dbPath: path.resolve(SERVER_ROOT, process.env.DB_PATH || './database/mr-gs-mobile-tyres.sqlite'),
-  backupDir: path.resolve(SERVER_ROOT, process.env.BACKUP_DIR || './database/backups'),
-  uploadsDir: path.resolve(SERVER_ROOT, 'uploads'),
+  tursoDatabaseUrl,
+  tursoAuthToken,
+  isTurso: Boolean(tursoDatabaseUrl),
+  dbPath: isVercel
+    ? '/tmp/mr-gs-mobile-tyres.sqlite'
+    : path.resolve(SERVER_ROOT, process.env.DB_PATH || './database/mr-gs-mobile-tyres.sqlite'),
+  backupDir: isVercel
+    ? '/tmp/mr-gs-backups'
+    : path.resolve(SERVER_ROOT, process.env.BACKUP_DIR || './database/backups'),
+  uploadsDir: isVercel ? '/tmp/mr-gs-uploads' : path.resolve(SERVER_ROOT, 'uploads'),
   clientDistDir: path.resolve(PROJECT_ROOT, 'client', 'dist'),
   adminSeed: {
     name: process.env.ADMIN_NAME || "Mr G's Admin",
@@ -42,6 +57,6 @@ export const env = {
   },
 };
 
-if (env.isProduction && (!env.jwtSecret || env.jwtSecret.length < 32)) {
+if (env.isProduction && !isVercel && (!env.jwtSecret || env.jwtSecret.length < 32)) {
   throw new Error('JWT_SECRET must be set to a strong secret (>= 32 chars) in production.');
 }

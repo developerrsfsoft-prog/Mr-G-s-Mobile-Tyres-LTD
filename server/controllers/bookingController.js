@@ -1,16 +1,12 @@
 import { z } from 'zod';
-import { getDb } from '../database/connection.js';
+import { queryAll, queryOne, execRun } from '../database/connection.js';
 import { generateBookingReference, sanitizeString } from '../utils/sanitize.js';
 import { logActivity } from '../utils/activityLogger.js';
 import { sendBookingNotification } from '../utils/mailer.js';
 
 const createBookingSchema = z.object({
   customer_name: z.string().trim().min(2, 'Please enter your full name').max(120),
-  customer_phone: z
-    .string()
-    .trim()
-    .min(7, 'Please enter a valid UK phone number')
-    .max(30),
+  customer_phone: z.string().trim().min(7, 'Please enter a valid UK phone number').max(30),
   customer_email: z.string().trim().email('Please enter a valid email address').max(150),
   vehicle_make: z.string().trim().min(1, 'Vehicle make is required').max(80),
   vehicle_model: z.string().trim().min(1, 'Vehicle model is required').max(80),
@@ -38,13 +34,12 @@ const updateBookingSchema = z.object({
 export async function createBooking(req, res, next) {
   try {
     const data = createBookingSchema.parse(req.body);
-    const db = getDb();
 
     let resolvedServiceId = null;
     let resolvedServiceName = sanitizeString(data.service_name, 120);
 
     if (data.service_id) {
-      const svc = db.prepare('SELECT id, name FROM services WHERE id = ?').get(data.service_id);
+      const svc = await queryOne('SELECT id, name FROM services WHERE id = ?', [data.service_id]);
       if (svc) {
         resolvedServiceId = svc.id;
         resolvedServiceName = svc.name;
@@ -52,21 +47,19 @@ export async function createBooking(req, res, next) {
     }
 
     let reference = generateBookingReference();
-    while (db.prepare('SELECT id FROM bookings WHERE reference = ?').get(reference)) {
+    while (await queryOne('SELECT id FROM bookings WHERE reference = ?', [reference])) {
       reference = generateBookingReference();
     }
 
-    const result = db
-      .prepare(
-        `INSERT INTO bookings (
-          reference, customer_name, customer_phone, customer_email,
-          vehicle_make, vehicle_model, vehicle_registration, vehicle_type,
-          tyre_size, tyre_quantity, service_id, service_name, additional_info,
-          location_address, postcode, access_instructions,
-          preferred_date, preferred_time, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')`
-      )
-      .run(
+    const result = await execRun(
+      `INSERT INTO bookings (
+        reference, customer_name, customer_phone, customer_email,
+        vehicle_make, vehicle_model, vehicle_registration, vehicle_type,
+        tyre_size, tyre_quantity, service_id, service_name, additional_info,
+        location_address, postcode, access_instructions,
+        preferred_date, preferred_time, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')`,
+      [
         reference,
         sanitizeString(data.customer_name, 120),
         sanitizeString(data.customer_phone, 30),
@@ -84,12 +77,13 @@ export async function createBooking(req, res, next) {
         sanitizeString(data.postcode.toUpperCase(), 16),
         sanitizeString(data.access_instructions || '', 600),
         data.preferred_date,
-        sanitizeString(data.preferred_time, 60)
-      );
+        sanitizeString(data.preferred_time, 60),
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM bookings WHERE id = ?').get(result.lastInsertRowid);
+    const created = await queryOne('SELECT * FROM bookings WHERE id = ?', [result.lastInsertRowid]);
 
-    logActivity({
+    await logActivity({
       action: 'BOOKING_CREATED',
       entityType: 'booking',
       entityId: created.id,
@@ -97,7 +91,6 @@ export async function createBooking(req, res, next) {
       ipAddress: req.ip,
     });
 
-    // Fire email notification if SMTP configured (non-blocking failure)
     const notification = await sendBookingNotification(created);
 
     return res.status(201).json({
@@ -111,11 +104,9 @@ export async function createBooking(req, res, next) {
   }
 }
 
-export function listBookings(req, res, next) {
+export async function listBookings(req, res, next) {
   try {
-    const db = getDb();
     const { status, date, search } = req.query;
-
     const conditions = [];
     const params = [];
 
@@ -138,9 +129,10 @@ export function listBookings(req, res, next) {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const bookings = db
-      .prepare(`SELECT * FROM bookings ${whereClause} ORDER BY created_at DESC, id DESC`)
-      .all(...params);
+    const bookings = await queryAll(
+      `SELECT * FROM bookings ${whereClause} ORDER BY created_at DESC, id DESC`,
+      params
+    );
 
     return res.json({ bookings });
   } catch (err) {
@@ -148,10 +140,9 @@ export function listBookings(req, res, next) {
   }
 }
 
-export function getBookingById(req, res, next) {
+export async function getBookingById(req, res, next) {
   try {
-    const db = getDb();
-    const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(Number(req.params.id));
+    const booking = await queryOne('SELECT * FROM bookings WHERE id = ?', [Number(req.params.id)]);
     if (!booking) {
       return res.status(404).json({ error: 'Booking not found' });
     }
@@ -161,13 +152,12 @@ export function getBookingById(req, res, next) {
   }
 }
 
-export function updateBooking(req, res, next) {
+export async function updateBooking(req, res, next) {
   try {
     const id = Number(req.params.id);
     const data = updateBookingSchema.parse(req.body);
-    const db = getDb();
 
-    const existing = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM bookings WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Booking not found' });
     }
@@ -178,15 +168,16 @@ export function updateBooking(req, res, next) {
     const nextDate = data.preferred_date ?? existing.preferred_date;
     const nextTime = data.preferred_time ? sanitizeString(data.preferred_time, 60) : existing.preferred_time;
 
-    db.prepare(
+    await execRun(
       `UPDATE bookings
        SET status = ?, internal_notes = ?, preferred_date = ?, preferred_time = ?, updated_by = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(nextStatus, nextNotes, nextDate, nextTime, req.admin.id, id);
+       WHERE id = ?`,
+      [nextStatus, nextNotes, nextDate, nextTime, req.admin.id, id]
+    );
 
-    const updated = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+    const updated = await queryOne('SELECT * FROM bookings WHERE id = ?', [id]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'BOOKING_UPDATED',
       entityType: 'booking',
@@ -201,18 +192,17 @@ export function updateBooking(req, res, next) {
   }
 }
 
-export function deleteBooking(req, res, next) {
+export async function deleteBooking(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT id, reference FROM bookings WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT id, reference FROM bookings WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Booking not found' });
     }
 
-    db.prepare('DELETE FROM bookings WHERE id = ?').run(id);
+    await execRun('DELETE FROM bookings WHERE id = ?', [id]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'BOOKING_DELETED',
       entityType: 'booking',

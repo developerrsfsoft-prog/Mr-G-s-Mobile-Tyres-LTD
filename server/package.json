@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Express REST API and SQLite backend for Mr G's Mobile Tyres LTD",
+  "description": "Express REST API and SQLite/Turso backend for Mr G's Mobile Tyres LTD",
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
@@ -13,8 +13,8 @@
     "admin:create": "node utils/createAdmin.js"
   },
   "dependencies": {
+    "@libsql/client": "^0.17.2",
     "bcryptjs": "^3.0.2",
-    "better-sqlite3": "^13.2.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

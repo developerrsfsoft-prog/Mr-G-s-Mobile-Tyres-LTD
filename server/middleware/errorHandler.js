@@ -20,11 +20,12 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(400).json({ error: 'Image file exceeds the 8MB size limit.' });
   }
 
-  if (err?.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+  const msg = String(err?.message || '');
+  if (err?.code === 'SQLITE_CONSTRAINT_UNIQUE' || msg.includes('UNIQUE constraint failed')) {
     return res.status(409).json({ error: 'A record with that unique value (e.g. slug or email) already exists.' });
   }
 
-  if (err?.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+  if (err?.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' || msg.includes('FOREIGN KEY constraint failed')) {
     return res.status(400).json({ error: 'Invalid reference to a related record.' });
   }
 

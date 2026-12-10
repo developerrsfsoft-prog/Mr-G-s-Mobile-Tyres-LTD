@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb } from '../database/connection.js';
+import { queryAll, queryOne, execRun } from '../database/connection.js';
 import { sanitizeString } from '../utils/sanitize.js';
 import { logActivity } from '../utils/activityLogger.js';
 import { sendEnquiryNotification } from '../utils/mailer.js';
@@ -20,24 +20,22 @@ const updateEnquirySchema = z.object({
 export async function createEnquiry(req, res, next) {
   try {
     const data = createEnquirySchema.parse(req.body);
-    const db = getDb();
 
-    const result = db
-      .prepare(
-        `INSERT INTO enquiries (name, phone, email, subject, message, status)
-         VALUES (?, ?, ?, ?, ?, 'New')`
-      )
-      .run(
+    const result = await execRun(
+      `INSERT INTO enquiries (name, phone, email, subject, message, status)
+       VALUES (?, ?, ?, ?, ?, 'New')`,
+      [
         sanitizeString(data.name, 120),
         sanitizeString(data.phone, 30),
         sanitizeString(data.email, 150),
         sanitizeString(data.subject || 'General Enquiry', 150),
-        sanitizeString(data.message, 2500)
-      );
+        sanitizeString(data.message, 2500),
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(result.lastInsertRowid);
+    const created = await queryOne('SELECT * FROM enquiries WHERE id = ?', [result.lastInsertRowid]);
 
-    logActivity({
+    await logActivity({
       action: 'ENQUIRY_CREATED',
       entityType: 'enquiry',
       entityId: created.id,
@@ -56,40 +54,39 @@ export async function createEnquiry(req, res, next) {
   }
 }
 
-export function listEnquiries(req, res, next) {
+export async function listEnquiries(req, res, next) {
   try {
-    const db = getDb();
     const { status } = req.query;
     const rows =
       status && status !== 'All'
-        ? db.prepare('SELECT * FROM enquiries WHERE status = ? ORDER BY created_at DESC, id DESC').all(status)
-        : db.prepare('SELECT * FROM enquiries ORDER BY created_at DESC, id DESC').all();
+        ? await queryAll('SELECT * FROM enquiries WHERE status = ? ORDER BY created_at DESC, id DESC', [status])
+        : await queryAll('SELECT * FROM enquiries ORDER BY created_at DESC, id DESC');
     return res.json({ enquiries: rows });
   } catch (err) {
     return next(err);
   }
 }
 
-export function updateEnquiry(req, res, next) {
+export async function updateEnquiry(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM enquiries WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Enquiry not found' });
     }
 
     const data = updateEnquirySchema.parse(req.body);
-    db.prepare(
-      `UPDATE enquiries SET status = ?, internal_notes = ?, updated_at = datetime('now') WHERE id = ?`
-    ).run(
-      data.status ?? existing.status,
-      data.internal_notes !== undefined ? sanitizeString(data.internal_notes, 2000) : existing.internal_notes,
-      id
+    await execRun(
+      `UPDATE enquiries SET status = ?, internal_notes = ?, updated_at = datetime('now') WHERE id = ?`,
+      [
+        data.status ?? existing.status,
+        data.internal_notes !== undefined ? sanitizeString(data.internal_notes, 2000) : existing.internal_notes,
+        id,
+      ]
     );
 
-    const updated = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
-    logActivity({
+    const updated = await queryOne('SELECT * FROM enquiries WHERE id = ?', [id]);
+    await logActivity({
       adminId: req.admin.id,
       action: 'ENQUIRY_UPDATED',
       entityType: 'enquiry',
@@ -103,16 +100,15 @@ export function updateEnquiry(req, res, next) {
   }
 }
 
-export function deleteEnquiry(req, res, next) {
+export async function deleteEnquiry(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT id FROM enquiries WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT id FROM enquiries WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Enquiry not found' });
     }
-    db.prepare('DELETE FROM enquiries WHERE id = ?').run(id);
-    logActivity({
+    await execRun('DELETE FROM enquiries WHERE id = ?', [id]);
+    await logActivity({
       adminId: req.admin.id,
       action: 'ENQUIRY_DELETED',
       entityType: 'enquiry',

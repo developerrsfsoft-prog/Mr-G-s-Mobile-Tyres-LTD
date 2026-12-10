@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -36,6 +36,15 @@ export function HomePage() {
   const [quickTyreSize, setQuickTyreSize] = useState('');
   const [quickPostcode, setQuickPostcode] = useState('');
   const [heroVideoError, setHeroVideoError] = useState(false);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    vid.muted = true;
+    vid.defaultMuted = true;
+    vid.play().catch(() => {});
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -77,25 +86,22 @@ export function HomePage() {
 
       {/* 1. FULL-BLEED CINEMATIC LOOPING VIDEO HERO */}
       <section className="relative overflow-hidden bg-brand-charcoal text-white">
-        {!heroVideoError ? (
+        {!heroVideoError && (
           <video
+            ref={heroVideoRef}
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
             src="/videos/hero-section-video.mp4"
-            poster={page?.hero_image || '/images/hero-mobile-tyre.webp'}
             autoPlay
             loop
             muted
             playsInline
             preload="auto"
             aria-hidden="true"
+            onLoadedData={(e) => {
+              e.currentTarget.muted = true;
+              e.currentTarget.play().catch(() => {});
+            }}
             onError={() => setHeroVideoError(true)}
-          />
-        ) : (
-          <img
-            src={page?.hero_image || '/images/hero-mobile-tyre.webp'}
-            alt={page?.hero_image_alt || "Mr G's Mobile Tyres LTD mobile tyre fitting technician on a UK driveway"}
-            fetchPriority="high"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
           />
         )}
         <div
@@ -179,11 +185,15 @@ export function HomePage() {
                       onChange={(e) => setQuickService(e.target.value)}
                       className="w-full rounded-xl border border-white/15 bg-brand-graphite/90 px-3.5 py-3 text-sm font-medium text-white focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/30"
                     >
-                      {services.map((s) => (
-                        <option key={s.id} value={s.slug}>
-                          {s.name}
-                        </option>
-                      ))}
+                      {services.length > 0 ? (
+                        services.map((s) => (
+                          <option key={s.id} value={s.slug}>
+                            {s.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="mobile-tyre-fitting">Mobile Tyre Fitting</option>
+                      )}
                     </select>
                   </div>
 

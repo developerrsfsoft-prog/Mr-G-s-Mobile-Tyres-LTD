@@ -22,6 +22,7 @@ export function sanitizeUrl(value) {
   const trimmed = value.trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('/')) return trimmed;
+  if (trimmed.startsWith('data:image/webp;base64,')) return trimmed;
   try {
     const parsed = new URL(trimmed);
     if (['http:', 'https:'].includes(parsed.protocol)) {

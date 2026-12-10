@@ -1,23 +1,25 @@
-import { getDb, closeDb } from './connection.js';
+import { initDb, queryOne, execRun, closeDb } from './connection.js';
 import { env } from '../config/env.js';
 import { hashPassword } from '../utils/password.js';
 
 export async function seedDatabase() {
-  const db = getDb();
+  await initDb();
 
   // 1. Seed initial Admin account (only if no admins exist and env credentials are provided)
-  const adminCount = db.prepare('SELECT COUNT(*) as count FROM admins').get().count;
+  const adminCountRow = await queryOne('SELECT COUNT(*) as count FROM admins');
+  const adminCount = Number(adminCountRow?.count || 0);
   if (adminCount === 0 && env.adminSeed.email && env.adminSeed.password) {
     const hash = await hashPassword(env.adminSeed.password);
-    db.prepare(
+    await execRun(
       `INSERT INTO admins (name, email, password_hash, role, is_active)
-       VALUES (?, ?, ?, 'super_admin', 1)`
-    ).run(env.adminSeed.name, env.adminSeed.email.toLowerCase(), hash);
+       VALUES (?, ?, ?, 'super_admin', 1)`,
+      [env.adminSeed.name, env.adminSeed.email.toLowerCase(), hash]
+    );
     console.log(`Seeded initial admin account: ${env.adminSeed.email}`);
   }
 
   // 2. Seed Business Settings (Verified facts from Companies House & Facebook)
-  const existingSettings = db.prepare('SELECT id FROM business_settings WHERE id = 1').get();
+  const existingSettings = await queryOne('SELECT id FROM business_settings WHERE id = 1');
   if (!existingSettings) {
     const openingHours = {
       emergency247: true,
@@ -54,7 +56,7 @@ export async function seedDatabase() {
       'Add remaining 2 Facebook customer reviews (hidden behind Facebook login) or Google Business Profile URL if applicable',
     ];
 
-    db.prepare(
+    await execRun(
       `INSERT INTO business_settings (
         id, business_name, legal_name, company_number, tagline, short_description,
         logo_url, phone, phone_display, email, whatsapp,
@@ -69,66 +71,68 @@ export async function seedDatabase() {
         ?, ?, ?, ?, ?,
         ?, ?,
         ?, ?, ?, ?
-      )`
-    ).run(
-      "Mr G's Mobile Tyres LTD",
-      'MR GS MOBILE TYRES LTD',
-      '17252325',
-      '24/7 Mobile Tyre Fitting — We Come To Your Door Or Roadside',
-      "Mr G's Mobile Tyres LTD delivers fast, reliable mobile tyre fitting, new tyre supply, after-hours commercial fleet support, and 24/7 emergency roadside tyre assistance from our base in Milford Haven, Pembrokeshire.",
-      '/images/mr-gs-logo.webp',
-      '+447709935346',
-      '07709 935346',
-      'mrgsmobiletyres@gmail.com',
-      '447709935346',
-      '25 Wentworth Close',
-      'Hubberston',
-      'Milford Haven',
-      'Pembrokeshire',
-      'SA73 3SF',
-      'United Kingdom',
-      1,
-      '25 Wentworth Close, Hubberston, Milford Haven, SA73 3SF, UK',
-      'https://www.facebook.com/p/Mr-Gs-Mobile-Tyres-LTD-61590531572829/',
-      '',
-      '',
-      'Based in Hubberston, Milford Haven (SA73 3SF), providing mobile tyre fitting across Milford Haven, Pembrokeshire, and surrounding Welsh A-roads. Exact outer-area availability confirmed on request.',
-      1,
-      JSON.stringify(openingHours),
-      'Payment methods are confirmed with your technician when your booking is verified. (Owner: update accepted payment options in Admin > Business Info.)',
-      JSON.stringify(websiteSettings),
-      JSON.stringify(pendingConfirmations)
+      )`,
+      [
+        "Mr G's Mobile Tyres LTD",
+        'MR GS MOBILE TYRES LTD',
+        '17252325',
+        '24/7 Mobile Tyre Fitting — We Come To Your Door Or Roadside',
+        "Mr G's Mobile Tyres LTD delivers fast, reliable mobile tyre fitting, new tyre supply, after-hours commercial fleet support, and 24/7 emergency roadside tyre assistance from our base in Milford Haven, Pembrokeshire.",
+        '/images/mr-gs-logo.webp',
+        '+447709935346',
+        '07709 935346',
+        'mrgsmobiletyres@gmail.com',
+        '447709935346',
+        '25 Wentworth Close',
+        'Hubberston',
+        'Milford Haven',
+        'Pembrokeshire',
+        'SA73 3SF',
+        'United Kingdom',
+        1,
+        '25 Wentworth Close, Hubberston, Milford Haven, SA73 3SF, UK',
+        'https://www.facebook.com/p/Mr-Gs-Mobile-Tyres-LTD-61590531572829/',
+        '',
+        '',
+        'Based in Hubberston, Milford Haven (SA73 3SF), providing mobile tyre fitting across Milford Haven, Pembrokeshire, and surrounding Welsh A-roads. Exact outer-area availability confirmed on request.',
+        1,
+        JSON.stringify(openingHours),
+        'Payment methods are confirmed with your technician when your booking is verified. (Owner: update accepted payment options in Admin > Business Info.)',
+        JSON.stringify(websiteSettings),
+        JSON.stringify(pendingConfirmations),
+      ]
     );
     console.log('Seeded business_settings.');
   }
 
   // 3. Seed SEO Settings
-  const existingSeo = db.prepare('SELECT id FROM seo_settings WHERE id = 1').get();
+  const existingSeo = await queryOne('SELECT id FROM seo_settings WHERE id = 1');
   if (!existingSeo) {
-    db.prepare(
+    await execRun(
       `INSERT INTO seo_settings (
         id, site_name, title_template, default_title, default_description,
         default_og_image, canonical_base_url, robots_txt, local_business_type,
         price_range, geo_lat, geo_lng
-      ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      "Mr G's Mobile Tyres LTD",
-      "%s | Mr G's Mobile Tyres LTD",
-      "Mr G's Mobile Tyres LTD | 24/7 Mobile Tyre Fitting in Milford Haven & Pembrokeshire",
-      "Fast, reliable mobile tyre fitting at your home, workplace, or roadside. 24/7 emergency tyre callouts, new tyres ordered and fitted, and commercial fleet support across Milford Haven and Pembrokeshire.",
-      '/images/hero-mobile-tyre.webp',
-      env.siteUrl,
-      `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${env.siteUrl}/sitemap.xml\n`,
-      'TireShop',
-      '',
-      '51.7136',
-      '-5.0442'
+      ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        "Mr G's Mobile Tyres LTD",
+        "%s | Mr G's Mobile Tyres LTD",
+        "Mr G's Mobile Tyres LTD | 24/7 Mobile Tyre Fitting in Milford Haven & Pembrokeshire",
+        "Fast, reliable mobile tyre fitting at your home, workplace, or roadside. 24/7 emergency tyre callouts, new tyres ordered and fitted, and commercial fleet support across Milford Haven and Pembrokeshire.",
+        '/images/hero-mobile-tyre.webp',
+        env.siteUrl,
+        `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${env.siteUrl}/sitemap.xml\n`,
+        'TireShop',
+        '',
+        '51.7136',
+        '-5.0442',
+      ]
     );
     console.log('Seeded seo_settings.');
   }
 
   // 4. Seed Services (7 unique, deeply tailored services matching verified offerings)
-  const servicesCount = db.prepare('SELECT COUNT(*) as count FROM services').get().count;
+  const servicesCount = Number((await queryOne('SELECT COUNT(*) as count FROM services'))?.count || 0);
   if (servicesCount === 0) {
     const servicesData = [
       {
@@ -604,43 +608,42 @@ export async function seedDatabase() {
       },
     ];
 
-    const insertService = db.prepare(
-      `INSERT INTO services (
-        slug, name, category, short_description, hero_heading, hero_subheading,
-        full_description, image_url, image_alt, icon_name,
-        benefits_json, process_steps_json, faqs_json, vehicle_types_json,
-        cta_text, seo_title, meta_description, sort_order, is_featured, is_published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
-    );
-
     for (const s of servicesData) {
-      insertService.run(
-        s.slug,
-        s.name,
-        s.category,
-        s.short_description,
-        s.hero_heading,
-        s.hero_subheading,
-        s.full_description,
-        s.image_url,
-        s.image_alt,
-        s.icon_name,
-        JSON.stringify(s.benefits),
-        JSON.stringify(s.process_steps),
-        JSON.stringify(s.faqs),
-        JSON.stringify(s.vehicle_types),
-        s.cta_text,
-        s.seo_title,
-        s.meta_description,
-        s.sort_order,
-        s.is_featured
+      await execRun(
+        `INSERT INTO services (
+          slug, name, category, short_description, hero_heading, hero_subheading,
+          full_description, image_url, image_alt, icon_name,
+          benefits_json, process_steps_json, faqs_json, vehicle_types_json,
+          cta_text, seo_title, meta_description, sort_order, is_featured, is_published
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          s.slug,
+          s.name,
+          s.category,
+          s.short_description,
+          s.hero_heading,
+          s.hero_subheading,
+          s.full_description,
+          s.image_url,
+          s.image_alt,
+          s.icon_name,
+          JSON.stringify(s.benefits),
+          JSON.stringify(s.process_steps),
+          JSON.stringify(s.faqs),
+          JSON.stringify(s.vehicle_types),
+          s.cta_text,
+          s.seo_title,
+          s.meta_description,
+          s.sort_order,
+          s.is_featured,
+        ]
       );
     }
     console.log(`Seeded ${servicesData.length} services.`);
   }
 
   // 5. Seed Locations (Strictly verified base & regional coverage — no fake addresses)
-  const locationsCount = db.prepare('SELECT COUNT(*) as count FROM locations').get().count;
+  const locationsCount = Number((await queryOne('SELECT COUNT(*) as count FROM locations'))?.count || 0);
   if (locationsCount === 0) {
     const locationsData = [
       {
@@ -760,40 +763,39 @@ export async function seedDatabase() {
       },
     ];
 
-    const insertLocation = db.prepare(
-      `INSERT INTO locations (
-        slug, name, region, postcode_prefix, short_description, hero_heading, hero_subheading,
-        content, coverage_details, roads_covered, image_url, image_alt, faqs_json,
-        is_primary_base, seo_title, meta_description, sort_order, is_published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
-    );
-
     for (const loc of locationsData) {
-      insertLocation.run(
-        loc.slug,
-        loc.name,
-        loc.region,
-        loc.postcode_prefix,
-        loc.short_description,
-        loc.hero_heading,
-        loc.hero_subheading,
-        loc.content,
-        loc.coverage_details,
-        loc.roads_covered,
-        loc.image_url,
-        loc.image_alt,
-        JSON.stringify(loc.faqs),
-        loc.is_primary_base,
-        loc.seo_title,
-        loc.meta_description,
-        loc.sort_order
+      await execRun(
+        `INSERT INTO locations (
+          slug, name, region, postcode_prefix, short_description, hero_heading, hero_subheading,
+          content, coverage_details, roads_covered, image_url, image_alt, faqs_json,
+          is_primary_base, seo_title, meta_description, sort_order, is_published
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          loc.slug,
+          loc.name,
+          loc.region,
+          loc.postcode_prefix,
+          loc.short_description,
+          loc.hero_heading,
+          loc.hero_subheading,
+          loc.content,
+          loc.coverage_details,
+          loc.roads_covered,
+          loc.image_url,
+          loc.image_alt,
+          JSON.stringify(loc.faqs),
+          loc.is_primary_base,
+          loc.seo_title,
+          loc.meta_description,
+          loc.sort_order,
+        ]
       );
     }
     console.log(`Seeded ${locationsData.length} locations.`);
   }
 
   // 6. Seed Verified Testimonials ONLY (Verbatim from Mr G's Mobile Tyres LTD Facebook page)
-  const testimonialsCount = db.prepare('SELECT COUNT(*) as count FROM testimonials').get().count;
+  const testimonialsCount = Number((await queryOne('SELECT COUNT(*) as count FROM testimonials'))?.count || 0);
   if (testimonialsCount === 0) {
     const reviews = [
       {
@@ -824,19 +826,18 @@ export async function seedDatabase() {
       },
     ];
 
-    const insertReview = db.prepare(
-      `INSERT INTO testimonials (author_name, rating, review_text, source, review_date, is_verified, is_published, sort_order)
-       VALUES (?, ?, ?, ?, ?, 1, 1, ?)`
-    );
-
     for (const r of reviews) {
-      insertReview.run(r.author_name, r.rating, r.review_text, r.source, r.review_date, r.sort_order);
+      await execRun(
+        `INSERT INTO testimonials (author_name, rating, review_text, source, review_date, is_verified, is_published, sort_order)
+         VALUES (?, ?, ?, ?, ?, 1, 1, ?)`,
+        [r.author_name, r.rating, r.review_text, r.source, r.review_date, r.sort_order]
+      );
     }
     console.log(`Seeded ${reviews.length} verified Facebook testimonials.`);
   }
 
   // 7. Seed FAQs (Comprehensive, strictly honest & verified)
-  const faqsCount = db.prepare('SELECT COUNT(*) as count FROM faqs').get().count;
+  const faqsCount = Number((await queryOne('SELECT COUNT(*) as count FROM faqs'))?.count || 0);
   if (faqsCount === 0) {
     const faqsData = [
       {
@@ -937,19 +938,18 @@ export async function seedDatabase() {
       },
     ];
 
-    const insertFaq = db.prepare(
-      `INSERT INTO faqs (category, question, answer, is_featured, sort_order, is_published)
-       VALUES (?, ?, ?, ?, ?, 1)`
-    );
-
     for (const f of faqsData) {
-      insertFaq.run(f.category, f.question, f.answer, f.is_featured, f.sort_order);
+      await execRun(
+        `INSERT INTO faqs (category, question, answer, is_featured, sort_order, is_published)
+         VALUES (?, ?, ?, ?, ?, 1)`,
+        [f.category, f.question, f.answer, f.is_featured, f.sort_order]
+      );
     }
     console.log(`Seeded ${faqsData.length} FAQs.`);
   }
 
   // 8. Seed Pages (All 11 website pages editable via Admin Page Manager)
-  const pagesCount = db.prepare('SELECT COUNT(*) as count FROM pages').get().count;
+  const pagesCount = Number((await queryOne('SELECT COUNT(*) as count FROM pages'))?.count || 0);
   if (pagesCount === 0) {
     const pagesData = [
       {
@@ -1315,26 +1315,25 @@ export async function seedDatabase() {
       },
     ];
 
-    const insertPage = db.prepare(
-      `INSERT INTO pages (
-        slug, title, hero_heading, hero_subheading, hero_image, hero_image_alt,
-        cta_text, cta_link, content_json, seo_title, meta_description, is_published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
-    );
-
     for (const p of pagesData) {
-      insertPage.run(
-        p.slug,
-        p.title,
-        p.hero_heading,
-        p.hero_subheading,
-        p.hero_image,
-        p.hero_image_alt,
-        p.cta_text,
-        p.cta_link,
-        p.content_json,
-        p.seo_title,
-        p.meta_description
+      await execRun(
+        `INSERT INTO pages (
+          slug, title, hero_heading, hero_subheading, hero_image, hero_image_alt,
+          cta_text, cta_link, content_json, seo_title, meta_description, is_published
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          p.slug,
+          p.title,
+          p.hero_heading,
+          p.hero_subheading,
+          p.hero_image,
+          p.hero_image_alt,
+          p.cta_text,
+          p.cta_link,
+          p.content_json,
+          p.seo_title,
+          p.meta_description,
+        ]
       );
     }
     console.log(`Seeded ${pagesData.length} editable pages.`);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb, safeJsonParse } from '../database/connection.js';
+import { queryAll, queryOne, execRun, safeJsonParse } from '../database/connection.js';
 import { sanitizeSlug, sanitizeString, sanitizeUrl } from '../utils/sanitize.js';
 import { logActivity } from '../utils/activityLogger.js';
 
@@ -14,7 +14,7 @@ const locationSchema = z.object({
   content: z.string().trim().min(15).max(8000),
   coverage_details: z.string().trim().max(1000).optional().default(''),
   roads_covered: z.string().trim().max(600).optional().default(''),
-  image_url: z.string().trim().max(400).optional().default(''),
+  image_url: z.string().trim().max(500000).optional().default(''),
   image_alt: z.string().trim().max(240).optional().default(''),
   faqs: z
     .array(
@@ -59,13 +59,12 @@ function formatLocation(row) {
   };
 }
 
-export function listLocations(req, res, next) {
+export async function listLocations(req, res, next) {
   try {
-    const db = getDb();
     const includeAll = req.query.all === 'true' && Boolean(req.admin);
     const rows = includeAll
-      ? db.prepare('SELECT * FROM locations ORDER BY sort_order ASC, id ASC').all()
-      : db.prepare('SELECT * FROM locations WHERE is_published = 1 ORDER BY sort_order ASC, id ASC').all();
+      ? await queryAll('SELECT * FROM locations ORDER BY sort_order ASC, id ASC')
+      : await queryAll('SELECT * FROM locations WHERE is_published = 1 ORDER BY sort_order ASC, id ASC');
 
     return res.json({ locations: rows.map(formatLocation) });
   } catch (err) {
@@ -73,14 +72,13 @@ export function listLocations(req, res, next) {
   }
 }
 
-export function getLocationBySlug(req, res, next) {
+export async function getLocationBySlug(req, res, next) {
   try {
-    const db = getDb();
     const { slug } = req.params;
     const isNumeric = /^\d+$/.test(slug);
     const row = isNumeric
-      ? db.prepare('SELECT * FROM locations WHERE id = ?').get(Number(slug))
-      : db.prepare('SELECT * FROM locations WHERE slug = ?').get(slug);
+      ? await queryOne('SELECT * FROM locations WHERE id = ?', [Number(slug)])
+      : await queryOne('SELECT * FROM locations WHERE slug = ?', [slug]);
 
     if (!row || (!row.is_published && !req.admin)) {
       return res.status(404).json({ error: 'Location not found' });
@@ -92,7 +90,7 @@ export function getLocationBySlug(req, res, next) {
   }
 }
 
-export function createLocation(req, res, next) {
+export async function createLocation(req, res, next) {
   try {
     const data = locationSchema.parse(req.body);
     const slug = sanitizeSlug(data.slug || data.name);
@@ -100,16 +98,13 @@ export function createLocation(req, res, next) {
       return res.status(400).json({ error: 'Valid slug could not be generated from name' });
     }
 
-    const db = getDb();
-    const result = db
-      .prepare(
-        `INSERT INTO locations (
-          slug, name, region, postcode_prefix, short_description, hero_heading, hero_subheading,
-          content, coverage_details, roads_covered, image_url, image_alt, faqs_json,
-          is_primary_base, seo_title, meta_description, sort_order, is_published, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const result = await execRun(
+      `INSERT INTO locations (
+        slug, name, region, postcode_prefix, short_description, hero_heading, hero_subheading,
+        content, coverage_details, roads_covered, image_url, image_alt, faqs_json,
+        is_primary_base, seo_title, meta_description, sort_order, is_published, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         slug,
         sanitizeString(data.name, 120),
         sanitizeString(data.region, 120),
@@ -128,12 +123,13 @@ export function createLocation(req, res, next) {
         sanitizeString(data.meta_description, 320),
         data.sort_order,
         data.is_published ? 1 : 0,
-        req.admin.id
-      );
+        req.admin.id,
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM locations WHERE id = ?').get(result.lastInsertRowid);
+    const created = await queryOne('SELECT * FROM locations WHERE id = ?', [result.lastInsertRowid]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'LOCATION_CREATED',
       entityType: 'location',
@@ -148,11 +144,10 @@ export function createLocation(req, res, next) {
   }
 }
 
-export function updateLocation(req, res, next) {
+export async function updateLocation(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT * FROM locations WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM locations WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Location not found' });
     }
@@ -160,38 +155,39 @@ export function updateLocation(req, res, next) {
     const data = locationSchema.partial().parse(req.body);
     const nextSlug = data.slug ? sanitizeSlug(data.slug) : existing.slug;
 
-    db.prepare(
+    await execRun(
       `UPDATE locations SET
         slug = ?, name = ?, region = ?, postcode_prefix = ?, short_description = ?,
         hero_heading = ?, hero_subheading = ?, content = ?, coverage_details = ?, roads_covered = ?,
         image_url = ?, image_alt = ?, faqs_json = ?, is_primary_base = ?,
         seo_title = ?, meta_description = ?, sort_order = ?, is_published = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      nextSlug || existing.slug,
-      data.name !== undefined ? sanitizeString(data.name, 120) : existing.name,
-      data.region !== undefined ? sanitizeString(data.region, 120) : existing.region,
-      data.postcode_prefix !== undefined ? sanitizeString(data.postcode_prefix, 40) : existing.postcode_prefix,
-      data.short_description !== undefined ? sanitizeString(data.short_description, 500) : existing.short_description,
-      data.hero_heading !== undefined ? sanitizeString(data.hero_heading, 180) : existing.hero_heading,
-      data.hero_subheading !== undefined ? sanitizeString(data.hero_subheading, 400) : existing.hero_subheading,
-      data.content !== undefined ? sanitizeString(data.content, 8000) : existing.content,
-      data.coverage_details !== undefined ? sanitizeString(data.coverage_details, 1000) : existing.coverage_details,
-      data.roads_covered !== undefined ? sanitizeString(data.roads_covered, 600) : existing.roads_covered,
-      data.image_url !== undefined ? sanitizeUrl(data.image_url) : existing.image_url,
-      data.image_alt !== undefined ? sanitizeString(data.image_alt, 240) : existing.image_alt,
-      data.faqs !== undefined ? JSON.stringify(data.faqs) : existing.faqs_json,
-      data.is_primary_base !== undefined ? (data.is_primary_base ? 1 : 0) : existing.is_primary_base,
-      data.seo_title !== undefined ? sanitizeString(data.seo_title, 180) : existing.seo_title,
-      data.meta_description !== undefined ? sanitizeString(data.meta_description, 320) : existing.meta_description,
-      data.sort_order !== undefined ? data.sort_order : existing.sort_order,
-      data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
-      id
+       WHERE id = ?`,
+      [
+        nextSlug || existing.slug,
+        data.name !== undefined ? sanitizeString(data.name, 120) : existing.name,
+        data.region !== undefined ? sanitizeString(data.region, 120) : existing.region,
+        data.postcode_prefix !== undefined ? sanitizeString(data.postcode_prefix, 40) : existing.postcode_prefix,
+        data.short_description !== undefined ? sanitizeString(data.short_description, 500) : existing.short_description,
+        data.hero_heading !== undefined ? sanitizeString(data.hero_heading, 180) : existing.hero_heading,
+        data.hero_subheading !== undefined ? sanitizeString(data.hero_subheading, 400) : existing.hero_subheading,
+        data.content !== undefined ? sanitizeString(data.content, 8000) : existing.content,
+        data.coverage_details !== undefined ? sanitizeString(data.coverage_details, 1000) : existing.coverage_details,
+        data.roads_covered !== undefined ? sanitizeString(data.roads_covered, 600) : existing.roads_covered,
+        data.image_url !== undefined ? sanitizeUrl(data.image_url) : existing.image_url,
+        data.image_alt !== undefined ? sanitizeString(data.image_alt, 240) : existing.image_alt,
+        data.faqs !== undefined ? JSON.stringify(data.faqs) : existing.faqs_json,
+        data.is_primary_base !== undefined ? (data.is_primary_base ? 1 : 0) : existing.is_primary_base,
+        data.seo_title !== undefined ? sanitizeString(data.seo_title, 180) : existing.seo_title,
+        data.meta_description !== undefined ? sanitizeString(data.meta_description, 320) : existing.meta_description,
+        data.sort_order !== undefined ? data.sort_order : existing.sort_order,
+        data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
+        id,
+      ]
     );
 
-    const updated = db.prepare('SELECT * FROM locations WHERE id = ?').get(id);
+    const updated = await queryOne('SELECT * FROM locations WHERE id = ?', [id]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'LOCATION_UPDATED',
       entityType: 'location',
@@ -206,18 +202,17 @@ export function updateLocation(req, res, next) {
   }
 }
 
-export function deleteLocation(req, res, next) {
+export async function deleteLocation(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT id, name FROM locations WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT id, name FROM locations WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Location not found' });
     }
 
-    db.prepare('DELETE FROM locations WHERE id = ?').run(id);
+    await execRun('DELETE FROM locations WHERE id = ?', [id]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'LOCATION_DELETED',
       entityType: 'location',

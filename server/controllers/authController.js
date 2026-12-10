@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb } from '../database/connection.js';
+import { queryOne, execRun } from '../database/connection.js';
 import { env } from '../config/env.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import { signAdminToken } from '../middleware/auth.js';
@@ -18,10 +18,10 @@ const changePasswordSchema = z.object({
 export async function loginAdmin(req, res, next) {
   try {
     const { email, password } = loginSchema.parse(req.body);
-    const db = getDb();
-    const admin = db
-      .prepare('SELECT id, name, email, password_hash, role, is_active FROM admins WHERE LOWER(email) = LOWER(?)')
-      .get(email);
+    const admin = await queryOne(
+      'SELECT id, name, email, password_hash, role, is_active FROM admins WHERE LOWER(email) = LOWER(?)',
+      [email]
+    );
 
     if (!admin || !admin.is_active) {
       return res.status(401).json({ error: 'Invalid email or password' });
@@ -32,8 +32,9 @@ export async function loginAdmin(req, res, next) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    db.prepare(`UPDATE admins SET last_login_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`).run(
-      admin.id
+    await execRun(
+      `UPDATE admins SET last_login_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
+      [admin.id]
     );
 
     const token = signAdminToken(admin);
@@ -46,7 +47,7 @@ export async function loginAdmin(req, res, next) {
       path: '/',
     });
 
-    logActivity({
+    await logActivity({
       adminId: admin.id,
       action: 'LOGIN',
       entityType: 'admin',
@@ -68,9 +69,9 @@ export async function loginAdmin(req, res, next) {
   }
 }
 
-export function logoutAdmin(req, res) {
+export async function logoutAdmin(req, res) {
   if (req.admin) {
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'LOGOUT',
       entityType: 'admin',
@@ -97,8 +98,7 @@ export function getCurrentAdmin(req, res) {
 export async function updateAdminPassword(req, res, next) {
   try {
     const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
-    const db = getDb();
-    const admin = db.prepare('SELECT id, password_hash FROM admins WHERE id = ?').get(req.admin.id);
+    const admin = await queryOne('SELECT id, password_hash FROM admins WHERE id = ?', [req.admin.id]);
 
     const valid = await verifyPassword(currentPassword, admin.password_hash);
     if (!valid) {
@@ -106,12 +106,12 @@ export async function updateAdminPassword(req, res, next) {
     }
 
     const newHash = await hashPassword(newPassword);
-    db.prepare(`UPDATE admins SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`).run(
+    await execRun(`UPDATE admins SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`, [
       newHash,
-      req.admin.id
-    );
+      req.admin.id,
+    ]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'UPDATE_PASSWORD',
       entityType: 'admin',

@@ -1,0 +1,13 @@
+node_modules
+client/node_modules
+server/node_modules
+client/dist
+.env
+.env.*
+server/database/*.sqlite
+server/database/*.sqlite-wal
+server/database/*.sqlite-shm
+server/database/backups
+server/uploads/*
+!server/uploads/.gitkeep
+*.log

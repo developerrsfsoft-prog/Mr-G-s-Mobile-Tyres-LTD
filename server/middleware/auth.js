@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
-import { getDb } from '../database/connection.js';
+import { queryOne } from '../database/connection.js';
 
 export function signAdminToken(admin) {
   return jwt.sign(
@@ -25,7 +25,7 @@ export function extractToken(req) {
   return null;
 }
 
-export function requireAdmin(req, res, next) {
+export async function requireAdmin(req, res, next) {
   const token = extractToken(req);
   if (!token) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -33,10 +33,10 @@ export function requireAdmin(req, res, next) {
 
   try {
     const payload = jwt.verify(token, env.jwtSecret);
-    const db = getDb();
-    const admin = db
-      .prepare('SELECT id, name, email, role, is_active FROM admins WHERE id = ?')
-      .get(payload.sub);
+    const admin = await queryOne(
+      'SELECT id, name, email, role, is_active FROM admins WHERE id = ?',
+      [payload.sub]
+    );
 
     if (!admin || !admin.is_active) {
       return res.status(401).json({ error: 'Invalid or disabled administrator account' });
@@ -49,7 +49,7 @@ export function requireAdmin(req, res, next) {
   }
 }
 
-export function optionalAdmin(req, _res, next) {
+export async function optionalAdmin(req, _res, next) {
   const token = extractToken(req);
   if (!token) {
     req.admin = null;
@@ -57,10 +57,10 @@ export function optionalAdmin(req, _res, next) {
   }
   try {
     const payload = jwt.verify(token, env.jwtSecret);
-    const db = getDb();
-    const admin = db
-      .prepare('SELECT id, name, email, role, is_active FROM admins WHERE id = ?')
-      .get(payload.sub);
+    const admin = await queryOne(
+      'SELECT id, name, email, role, is_active FROM admins WHERE id = ?',
+      [payload.sub]
+    );
     req.admin = admin && admin.is_active ? admin : null;
   } catch {
     req.admin = null;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb, safeJsonParse } from '../database/connection.js';
+import { queryAll, queryOne, execRun, safeJsonParse } from '../database/connection.js';
 import { sanitizeSlug, sanitizeString, sanitizeUrl } from '../utils/sanitize.js';
 import { logActivity } from '../utils/activityLogger.js';
 
@@ -8,7 +8,7 @@ const pageSchema = z.object({
   title: z.string().trim().min(2).max(120),
   hero_heading: z.string().trim().min(2).max(200),
   hero_subheading: z.string().trim().max(500).optional().default(''),
-  hero_image: z.string().trim().max(400).optional().default(''),
+  hero_image: z.string().trim().max(500000).optional().default(''),
   hero_image_alt: z.string().trim().max(240).optional().default(''),
   cta_text: z.string().trim().max(80).optional().default(''),
   cta_link: z.string().trim().max(240).optional().default('/book'),
@@ -39,27 +39,25 @@ function formatPage(row) {
   };
 }
 
-export function listPages(req, res, next) {
+export async function listPages(req, res, next) {
   try {
-    const db = getDb();
     const includeAll = req.query.all === 'true' && Boolean(req.admin);
     const rows = includeAll
-      ? db.prepare('SELECT * FROM pages ORDER BY id ASC').all()
-      : db.prepare('SELECT * FROM pages WHERE is_published = 1 ORDER BY id ASC').all();
+      ? await queryAll('SELECT * FROM pages ORDER BY id ASC')
+      : await queryAll('SELECT * FROM pages WHERE is_published = 1 ORDER BY id ASC');
     return res.json({ pages: rows.map(formatPage) });
   } catch (err) {
     return next(err);
   }
 }
 
-export function getPageBySlug(req, res, next) {
+export async function getPageBySlug(req, res, next) {
   try {
-    const db = getDb();
     const { slug } = req.params;
     const isNumeric = /^\d+$/.test(slug);
     const row = isNumeric
-      ? db.prepare('SELECT * FROM pages WHERE id = ?').get(Number(slug))
-      : db.prepare('SELECT * FROM pages WHERE slug = ?').get(slug);
+      ? await queryOne('SELECT * FROM pages WHERE id = ?', [Number(slug)])
+      : await queryOne('SELECT * FROM pages WHERE slug = ?', [slug]);
 
     if (!row || (!row.is_published && !req.admin)) {
       return res.status(404).json({ error: 'Page not found' });
@@ -70,7 +68,7 @@ export function getPageBySlug(req, res, next) {
   }
 }
 
-export function createPage(req, res, next) {
+export async function createPage(req, res, next) {
   try {
     const data = pageSchema.parse(req.body);
     const slug = sanitizeSlug(data.slug || data.title);
@@ -78,15 +76,12 @@ export function createPage(req, res, next) {
       return res.status(400).json({ error: 'Valid slug is required' });
     }
 
-    const db = getDb();
-    const result = db
-      .prepare(
-        `INSERT INTO pages (
-          slug, title, hero_heading, hero_subheading, hero_image, hero_image_alt,
-          cta_text, cta_link, content_json, seo_title, meta_description, is_published, updated_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const result = await execRun(
+      `INSERT INTO pages (
+        slug, title, hero_heading, hero_subheading, hero_image, hero_image_alt,
+        cta_text, cta_link, content_json, seo_title, meta_description, is_published, updated_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         slug,
         sanitizeString(data.title, 120),
         sanitizeString(data.hero_heading, 200),
@@ -99,12 +94,13 @@ export function createPage(req, res, next) {
         sanitizeString(data.seo_title, 180),
         sanitizeString(data.meta_description, 320),
         data.is_published ? 1 : 0,
-        req.admin.id
-      );
+        req.admin.id,
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM pages WHERE id = ?').get(result.lastInsertRowid);
+    const created = await queryOne('SELECT * FROM pages WHERE id = ?', [result.lastInsertRowid]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'PAGE_CREATED',
       entityType: 'page',
@@ -119,42 +115,42 @@ export function createPage(req, res, next) {
   }
 }
 
-export function updatePage(req, res, next) {
+export async function updatePage(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT * FROM pages WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM pages WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Page not found' });
     }
 
     const data = pageSchema.partial().parse(req.body);
 
-    db.prepare(
+    await execRun(
       `UPDATE pages SET
         title = ?, hero_heading = ?, hero_subheading = ?, hero_image = ?, hero_image_alt = ?,
         cta_text = ?, cta_link = ?, content_json = ?, seo_title = ?, meta_description = ?,
         is_published = ?, updated_by = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      data.title !== undefined ? sanitizeString(data.title, 120) : existing.title,
-      data.hero_heading !== undefined ? sanitizeString(data.hero_heading, 200) : existing.hero_heading,
-      data.hero_subheading !== undefined ? sanitizeString(data.hero_subheading, 500) : existing.hero_subheading,
-      data.hero_image !== undefined ? sanitizeUrl(data.hero_image) : existing.hero_image,
-      data.hero_image_alt !== undefined ? sanitizeString(data.hero_image_alt, 240) : existing.hero_image_alt,
-      data.cta_text !== undefined ? sanitizeString(data.cta_text, 80) : existing.cta_text,
-      data.cta_link !== undefined ? sanitizeString(data.cta_link, 240) : existing.cta_link,
-      data.content !== undefined ? JSON.stringify(data.content) : existing.content_json,
-      data.seo_title !== undefined ? sanitizeString(data.seo_title, 180) : existing.seo_title,
-      data.meta_description !== undefined ? sanitizeString(data.meta_description, 320) : existing.meta_description,
-      data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
-      req.admin.id,
-      id
+       WHERE id = ?`,
+      [
+        data.title !== undefined ? sanitizeString(data.title, 120) : existing.title,
+        data.hero_heading !== undefined ? sanitizeString(data.hero_heading, 200) : existing.hero_heading,
+        data.hero_subheading !== undefined ? sanitizeString(data.hero_subheading, 500) : existing.hero_subheading,
+        data.hero_image !== undefined ? sanitizeUrl(data.hero_image) : existing.hero_image,
+        data.hero_image_alt !== undefined ? sanitizeString(data.hero_image_alt, 240) : existing.hero_image_alt,
+        data.cta_text !== undefined ? sanitizeString(data.cta_text, 80) : existing.cta_text,
+        data.cta_link !== undefined ? sanitizeString(data.cta_link, 240) : existing.cta_link,
+        data.content !== undefined ? JSON.stringify(data.content) : existing.content_json,
+        data.seo_title !== undefined ? sanitizeString(data.seo_title, 180) : existing.seo_title,
+        data.meta_description !== undefined ? sanitizeString(data.meta_description, 320) : existing.meta_description,
+        data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
+        req.admin.id,
+        id,
+      ]
     );
 
-    const updated = db.prepare('SELECT * FROM pages WHERE id = ?').get(id);
+    const updated = await queryOne('SELECT * FROM pages WHERE id = ?', [id]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'PAGE_UPDATED',
       entityType: 'page',

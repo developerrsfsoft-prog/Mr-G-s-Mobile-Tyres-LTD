@@ -115,3 +115,21 @@ Timestamped `.sqlite` snapshots are stored in `server/database/backups/`.
 1. Stop the running Node.js server.
 2. Copy the desired snapshot from `server/database/backups/<snapshot>.sqlite` over `server/database/mr-gs-mobile-tyres.sqlite` (removing any stale `-wal` / `-shm` sidecar files).
 3. Restart the server.
+
+---
+
+## 7. Deploying to Vercel (Important SQLite Note)
+
+This project includes `vercel.json` and `api/index.js` so it deploys cleanly on Vercel without `EROFS` read-only filesystem crashes:
+
+1. Set these Environment Variables in your Vercel Project Settings:
+   - `NODE_ENV=production`
+   - `JWT_SECRET=<strong-random-64-char-hex>`
+   - `SITE_URL=https://your-domain.vercel.app`
+   - `ADMIN_NAME=Mr G's Admin`
+   - `ADMIN_EMAIL=your-admin@email.com`
+   - `ADMIN_PASSWORD=<strong-production-password>`
+   - Optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `BOOKING_NOTIFY_EMAIL`)
+2. Deploy via `vercel` or connect your repository in Vercel Dashboard (do not push without reviewing `.env`).
+
+> **Important Production Persistence Notice for Vercel:** Vercel Serverless Functions use an **ephemeral `/tmp` filesystem**. While the entire website, API, and Admin Dashboard run cleanly on Vercel (`VERCEL=1` routes SQLite to `/tmp/mr-gs-mobile-tyres.sqlite` and encodes uploaded WebP images inline), data stored in `/tmp` resets on cold starts or redeploys. For **permanent SQLite file + local disk upload persistence in production**, deploy on a persistent-disk Node.js host such as **Render (Persistent Disk)**, **Railway (Volume)**, **Fly.io (Volume)**, or a **VPS** using `npm run build && npm start`.

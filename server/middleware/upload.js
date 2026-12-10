@@ -29,13 +29,31 @@ export const uploadImageMiddleware = multer({
 }).single('image');
 
 export async function processAndSaveImage(fileBuffer, prefix = 'img') {
+  const safePrefix = String(prefix).replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'img';
+  const uniqueId = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+  const filename = `${safePrefix}-${uniqueId}.webp`;
+
+  // On Vercel serverless (ephemeral FS), return an optimised inline WebP data URI so images render reliably
+  if (env.isVercel) {
+    const { data, info } = await sharp(fileBuffer)
+      .rotate()
+      .resize({ width: 1200, height: 900, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 78 })
+      .toBuffer({ resolveWithObject: true });
+
+    return {
+      filename,
+      url: `data:image/webp;base64,${data.toString('base64')}`,
+      width: info.width,
+      height: info.height,
+      size: info.size,
+    };
+  }
+
   if (!fs.existsSync(env.uploadsDir)) {
     fs.mkdirSync(env.uploadsDir, { recursive: true });
   }
 
-  const safePrefix = String(prefix).replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'img';
-  const uniqueId = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-  const filename = `${safePrefix}-${uniqueId}.webp`;
   const outputPath = path.join(env.uploadsDir, filename);
 
   // Sharp validates actual image bytes and converts to optimised WebP

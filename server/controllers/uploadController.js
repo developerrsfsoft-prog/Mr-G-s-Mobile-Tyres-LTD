@@ -10,7 +10,7 @@ export async function uploadImage(req, res, next) {
     const prefix = typeof req.body?.folder === 'string' ? req.body.folder : 'upload';
     const saved = await processAndSaveImage(req.file.buffer, prefix);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'IMAGE_UPLOADED',
       entityType: 'upload',

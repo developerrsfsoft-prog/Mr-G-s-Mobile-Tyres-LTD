@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb, safeJsonParse } from '../database/connection.js';
+import { queryAll, queryOne, execRun, safeJsonParse } from '../database/connection.js';
 import { sanitizeSlug, sanitizeString, sanitizeUrl } from '../utils/sanitize.js';
 import { logActivity } from '../utils/activityLogger.js';
 
@@ -11,7 +11,7 @@ const serviceSchema = z.object({
   hero_heading: z.string().trim().min(3).max(180),
   hero_subheading: z.string().trim().max(400).optional().default(''),
   full_description: z.string().trim().min(15).max(8000),
-  image_url: z.string().trim().max(400).optional().default(''),
+  image_url: z.string().trim().max(500000).optional().default(''),
   image_alt: z.string().trim().max(240).optional().default(''),
   icon_name: z.string().trim().max(40).optional().default('Wrench'),
   benefits: z.array(z.string().trim().min(1).max(300)).optional().default([]),
@@ -71,13 +71,12 @@ function formatService(row) {
   };
 }
 
-export function listServices(req, res, next) {
+export async function listServices(req, res, next) {
   try {
-    const db = getDb();
     const includeAll = req.query.all === 'true' && Boolean(req.admin);
     const rows = includeAll
-      ? db.prepare('SELECT * FROM services ORDER BY sort_order ASC, id ASC').all()
-      : db.prepare('SELECT * FROM services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC').all();
+      ? await queryAll('SELECT * FROM services ORDER BY sort_order ASC, id ASC')
+      : await queryAll('SELECT * FROM services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC');
 
     return res.json({ services: rows.map(formatService) });
   } catch (err) {
@@ -85,14 +84,13 @@ export function listServices(req, res, next) {
   }
 }
 
-export function getServiceBySlug(req, res, next) {
+export async function getServiceBySlug(req, res, next) {
   try {
-    const db = getDb();
     const { slug } = req.params;
     const isNumeric = /^\d+$/.test(slug);
     const row = isNumeric
-      ? db.prepare('SELECT * FROM services WHERE id = ?').get(Number(slug))
-      : db.prepare('SELECT * FROM services WHERE slug = ?').get(slug);
+      ? await queryOne('SELECT * FROM services WHERE id = ?', [Number(slug)])
+      : await queryOne('SELECT * FROM services WHERE slug = ?', [slug]);
 
     if (!row || (!row.is_published && !req.admin)) {
       return res.status(404).json({ error: 'Service not found' });
@@ -104,7 +102,7 @@ export function getServiceBySlug(req, res, next) {
   }
 }
 
-export function createService(req, res, next) {
+export async function createService(req, res, next) {
   try {
     const data = serviceSchema.parse(req.body);
     const slug = sanitizeSlug(data.slug || data.name);
@@ -112,17 +110,14 @@ export function createService(req, res, next) {
       return res.status(400).json({ error: 'Valid slug could not be generated from name' });
     }
 
-    const db = getDb();
-    const result = db
-      .prepare(
-        `INSERT INTO services (
-          slug, name, category, short_description, hero_heading, hero_subheading,
-          full_description, image_url, image_alt, icon_name,
-          benefits_json, process_steps_json, faqs_json, vehicle_types_json,
-          cta_text, seo_title, meta_description, sort_order, is_featured, is_published, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const result = await execRun(
+      `INSERT INTO services (
+        slug, name, category, short_description, hero_heading, hero_subheading,
+        full_description, image_url, image_alt, icon_name,
+        benefits_json, process_steps_json, faqs_json, vehicle_types_json,
+        cta_text, seo_title, meta_description, sort_order, is_featured, is_published, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         slug,
         sanitizeString(data.name, 120),
         sanitizeString(data.category, 80),
@@ -143,12 +138,13 @@ export function createService(req, res, next) {
         data.sort_order,
         data.is_featured ? 1 : 0,
         data.is_published ? 1 : 0,
-        req.admin.id
-      );
+        req.admin.id,
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM services WHERE id = ?').get(result.lastInsertRowid);
+    const created = await queryOne('SELECT * FROM services WHERE id = ?', [result.lastInsertRowid]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'SERVICE_CREATED',
       entityType: 'service',
@@ -163,11 +159,10 @@ export function createService(req, res, next) {
   }
 }
 
-export function updateService(req, res, next) {
+export async function updateService(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT * FROM services WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM services WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Service not found' });
     }
@@ -175,41 +170,42 @@ export function updateService(req, res, next) {
     const data = serviceSchema.partial().parse(req.body);
     const nextSlug = data.slug ? sanitizeSlug(data.slug) : existing.slug;
 
-    db.prepare(
+    await execRun(
       `UPDATE services SET
         slug = ?, name = ?, category = ?, short_description = ?, hero_heading = ?, hero_subheading = ?,
         full_description = ?, image_url = ?, image_alt = ?, icon_name = ?,
         benefits_json = ?, process_steps_json = ?, faqs_json = ?, vehicle_types_json = ?,
         cta_text = ?, seo_title = ?, meta_description = ?, sort_order = ?,
         is_featured = ?, is_published = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      nextSlug || existing.slug,
-      data.name !== undefined ? sanitizeString(data.name, 120) : existing.name,
-      data.category !== undefined ? sanitizeString(data.category, 80) : existing.category,
-      data.short_description !== undefined ? sanitizeString(data.short_description, 500) : existing.short_description,
-      data.hero_heading !== undefined ? sanitizeString(data.hero_heading, 180) : existing.hero_heading,
-      data.hero_subheading !== undefined ? sanitizeString(data.hero_subheading, 400) : existing.hero_subheading,
-      data.full_description !== undefined ? sanitizeString(data.full_description, 8000) : existing.full_description,
-      data.image_url !== undefined ? sanitizeUrl(data.image_url) : existing.image_url,
-      data.image_alt !== undefined ? sanitizeString(data.image_alt, 240) : existing.image_alt,
-      data.icon_name !== undefined ? sanitizeString(data.icon_name, 40) : existing.icon_name,
-      data.benefits !== undefined ? JSON.stringify(data.benefits) : existing.benefits_json,
-      data.process_steps !== undefined ? JSON.stringify(data.process_steps) : existing.process_steps_json,
-      data.faqs !== undefined ? JSON.stringify(data.faqs) : existing.faqs_json,
-      data.vehicle_types !== undefined ? JSON.stringify(data.vehicle_types) : existing.vehicle_types_json,
-      data.cta_text !== undefined ? sanitizeString(data.cta_text, 80) : existing.cta_text,
-      data.seo_title !== undefined ? sanitizeString(data.seo_title, 180) : existing.seo_title,
-      data.meta_description !== undefined ? sanitizeString(data.meta_description, 320) : existing.meta_description,
-      data.sort_order !== undefined ? data.sort_order : existing.sort_order,
-      data.is_featured !== undefined ? (data.is_featured ? 1 : 0) : existing.is_featured,
-      data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
-      id
+       WHERE id = ?`,
+      [
+        nextSlug || existing.slug,
+        data.name !== undefined ? sanitizeString(data.name, 120) : existing.name,
+        data.category !== undefined ? sanitizeString(data.category, 80) : existing.category,
+        data.short_description !== undefined ? sanitizeString(data.short_description, 500) : existing.short_description,
+        data.hero_heading !== undefined ? sanitizeString(data.hero_heading, 180) : existing.hero_heading,
+        data.hero_subheading !== undefined ? sanitizeString(data.hero_subheading, 400) : existing.hero_subheading,
+        data.full_description !== undefined ? sanitizeString(data.full_description, 8000) : existing.full_description,
+        data.image_url !== undefined ? sanitizeUrl(data.image_url) : existing.image_url,
+        data.image_alt !== undefined ? sanitizeString(data.image_alt, 240) : existing.image_alt,
+        data.icon_name !== undefined ? sanitizeString(data.icon_name, 40) : existing.icon_name,
+        data.benefits !== undefined ? JSON.stringify(data.benefits) : existing.benefits_json,
+        data.process_steps !== undefined ? JSON.stringify(data.process_steps) : existing.process_steps_json,
+        data.faqs !== undefined ? JSON.stringify(data.faqs) : existing.faqs_json,
+        data.vehicle_types !== undefined ? JSON.stringify(data.vehicle_types) : existing.vehicle_types_json,
+        data.cta_text !== undefined ? sanitizeString(data.cta_text, 80) : existing.cta_text,
+        data.seo_title !== undefined ? sanitizeString(data.seo_title, 180) : existing.seo_title,
+        data.meta_description !== undefined ? sanitizeString(data.meta_description, 320) : existing.meta_description,
+        data.sort_order !== undefined ? data.sort_order : existing.sort_order,
+        data.is_featured !== undefined ? (data.is_featured ? 1 : 0) : existing.is_featured,
+        data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
+        id,
+      ]
     );
 
-    const updated = db.prepare('SELECT * FROM services WHERE id = ?').get(id);
+    const updated = await queryOne('SELECT * FROM services WHERE id = ?', [id]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'SERVICE_UPDATED',
       entityType: 'service',
@@ -224,18 +220,17 @@ export function updateService(req, res, next) {
   }
 }
 
-export function deleteService(req, res, next) {
+export async function deleteService(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT id, name FROM services WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT id, name FROM services WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Service not found' });
     }
 
-    db.prepare('DELETE FROM services WHERE id = ?').run(id);
+    await execRun('DELETE FROM services WHERE id = ?', [id]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'SERVICE_DELETED',
       entityType: 'service',

@@ -1,16 +1,19 @@
 import { env } from './config/env.js';
-import { getDb, closeDb } from './database/connection.js';
+import { initDb, closeDb } from './database/connection.js';
 import { seedDatabase } from './database/seed.js';
 import { createApp } from './app.js';
 
 async function bootstrap() {
-  // Automatically initialise schema and ensure baseline seed records exist
-  getDb();
+  await initDb();
   await seedDatabase();
 
   const app = createApp();
   const server = app.listen(env.port, () => {
-    console.log(`Mr G's Mobile Tyres LTD API listening on http://localhost:${env.port} (${env.nodeEnv})`);
+    console.log(
+      `Mr G's Mobile Tyres LTD API listening on http://localhost:${env.port} (${env.nodeEnv}, db=${
+        env.isTurso ? 'turso' : 'local-sqlite'
+      })`
+    );
   });
 
   server.on('error', (err) => {

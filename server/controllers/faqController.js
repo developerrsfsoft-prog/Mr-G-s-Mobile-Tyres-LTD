@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb } from '../database/connection.js';
+import { queryAll, queryOne, execRun } from '../database/connection.js';
 import { sanitizeString } from '../utils/sanitize.js';
 import { logActivity } from '../utils/activityLogger.js';
 
@@ -21,9 +21,8 @@ function formatFaq(row) {
   };
 }
 
-export function listFaqs(req, res, next) {
+export async function listFaqs(req, res, next) {
   try {
-    const db = getDb();
     const includeAll = req.query.all === 'true' && Boolean(req.admin);
     const featuredOnly = req.query.featured === 'true';
 
@@ -34,35 +33,33 @@ export function listFaqs(req, res, next) {
     if (conditions.length) sql += ` WHERE ${conditions.join(' AND ')}`;
     sql += ' ORDER BY sort_order ASC, id ASC';
 
-    const rows = db.prepare(sql).all();
+    const rows = await queryAll(sql);
     return res.json({ faqs: rows.map(formatFaq) });
   } catch (err) {
     return next(err);
   }
 }
 
-export function createFaq(req, res, next) {
+export async function createFaq(req, res, next) {
   try {
     const data = faqSchema.parse(req.body);
-    const db = getDb();
-    const result = db
-      .prepare(
-        `INSERT INTO faqs (category, question, answer, service_id, sort_order, is_featured, is_published)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const result = await execRun(
+      `INSERT INTO faqs (category, question, answer, service_id, sort_order, is_featured, is_published)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
         sanitizeString(data.category, 80),
         sanitizeString(data.question, 300),
         sanitizeString(data.answer, 2000),
         data.service_id ?? null,
         data.sort_order,
         data.is_featured ? 1 : 0,
-        data.is_published ? 1 : 0
-      );
+        data.is_published ? 1 : 0,
+      ]
+    );
 
-    const created = db.prepare('SELECT * FROM faqs WHERE id = ?').get(result.lastInsertRowid);
+    const created = await queryOne('SELECT * FROM faqs WHERE id = ?', [result.lastInsertRowid]);
 
-    logActivity({
+    await logActivity({
       adminId: req.admin.id,
       action: 'FAQ_CREATED',
       entityType: 'faq',
@@ -77,34 +74,34 @@ export function createFaq(req, res, next) {
   }
 }
 
-export function updateFaq(req, res, next) {
+export async function updateFaq(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT * FROM faqs WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT * FROM faqs WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'FAQ not found' });
     }
 
     const data = faqSchema.partial().parse(req.body);
-    db.prepare(
+    await execRun(
       `UPDATE faqs SET
         category = ?, question = ?, answer = ?, service_id = ?,
         sort_order = ?, is_featured = ?, is_published = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      data.category !== undefined ? sanitizeString(data.category, 80) : existing.category,
-      data.question !== undefined ? sanitizeString(data.question, 300) : existing.question,
-      data.answer !== undefined ? sanitizeString(data.answer, 2000) : existing.answer,
-      data.service_id !== undefined ? data.service_id : existing.service_id,
-      data.sort_order !== undefined ? data.sort_order : existing.sort_order,
-      data.is_featured !== undefined ? (data.is_featured ? 1 : 0) : existing.is_featured,
-      data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
-      id
+       WHERE id = ?`,
+      [
+        data.category !== undefined ? sanitizeString(data.category, 80) : existing.category,
+        data.question !== undefined ? sanitizeString(data.question, 300) : existing.question,
+        data.answer !== undefined ? sanitizeString(data.answer, 2000) : existing.answer,
+        data.service_id !== undefined ? data.service_id : existing.service_id,
+        data.sort_order !== undefined ? data.sort_order : existing.sort_order,
+        data.is_featured !== undefined ? (data.is_featured ? 1 : 0) : existing.is_featured,
+        data.is_published !== undefined ? (data.is_published ? 1 : 0) : existing.is_published,
+        id,
+      ]
     );
 
-    const updated = db.prepare('SELECT * FROM faqs WHERE id = ?').get(id);
-    logActivity({
+    const updated = await queryOne('SELECT * FROM faqs WHERE id = ?', [id]);
+    await logActivity({
       adminId: req.admin.id,
       action: 'FAQ_UPDATED',
       entityType: 'faq',
@@ -119,16 +116,15 @@ export function updateFaq(req, res, next) {
   }
 }
 
-export function deleteFaq(req, res, next) {
+export async function deleteFaq(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const db = getDb();
-    const existing = db.prepare('SELECT id FROM faqs WHERE id = ?').get(id);
+    const existing = await queryOne('SELECT id FROM faqs WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'FAQ not found' });
     }
-    db.prepare('DELETE FROM faqs WHERE id = ?').run(id);
-    logActivity({
+    await execRun('DELETE FROM faqs WHERE id = ?', [id]);
+    await logActivity({
       adminId: req.admin.id,
       action: 'FAQ_DELETED',
       entityType: 'faq',

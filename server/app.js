@@ -29,14 +29,14 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: env.isProduction ? [env.siteUrl, env.clientUrl] : true,
+      origin: env.isProduction && !env.isVercel ? [env.siteUrl, env.clientUrl] : true,
       credentials: true,
     })
   );
 
   app.use(cookieParser());
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(express.json({ limit: '4mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '4mb' }));
 
   // Serve uploaded WebP images securely
   if (!fs.existsSync(env.uploadsDir)) {
